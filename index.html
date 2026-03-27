@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RationaleFlow — Answer Rationalization Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0b0f1a; --bg2:#111827; --bg3:#1a2235; --card:#151d2e;
+  --border:rgba(255,255,255,0.07); --border2:rgba(255,255,255,0.13);
+  --text:#eef2ff; --muted:#7a8499; --dim:#3a4560;
+  --purple:#7c6af7; --purple-l:#b3a8fc; --purple-bg:rgba(124,106,247,0.11);
+  --teal:#2dd4bf; --teal-l:#6ee7d9; --teal-bg:rgba(45,212,191,0.09);
+  --amber:#f59e0b; --amber-l:#fcd34d; --amber-bg:rgba(245,158,11,0.09);
+  --green:#22c55e; --green-bg:rgba(34,197,94,0.09);
+  --blue:#3b82f6; --blue-bg:rgba(59,130,246,0.09);
+  --red:#f87171; --red-bg:rgba(248,113,113,0.09);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+.bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(124,106,247,0.025) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(124,106,247,0.025) 1px,transparent 1px);
+  background-size:44px 44px;}
+.bg-orb{position:fixed;top:-240px;left:50%;transform:translateX(-50%);width:900px;height:700px;
+  background:radial-gradient(ellipse,rgba(124,106,247,0.07) 0%,transparent 65%);
+  pointer-events:none;z-index:0;}
+.page{position:relative;z-index:1;}
+
+/* HERO */
+.hero{text-align:center;padding:72px 24px 48px;max-width:740px;margin:0 auto;}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 16px;border-radius:99px;
+  background:var(--purple-bg);border:1px solid rgba(124,106,247,0.35);
+  font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--purple-l);margin-bottom:24px;}
+.pill-dot{width:6px;height:6px;border-radius:50%;background:var(--purple);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+h1{font-family:'Syne',sans-serif;font-size:clamp(30px,5vw,54px);font-weight:800;
+  line-height:1.1;letter-spacing:-.025em;margin-bottom:16px;}
+h1 em{font-style:normal;background:linear-gradient(130deg,var(--purple-l),var(--teal-l));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.hero-sub{font-size:15px;font-weight:300;color:var(--muted);line-height:1.75;max-width:520px;margin:0 auto 32px;}
+
+/* MATH STRIP */
+.math-strip{max-width:1100px;margin:0 auto 36px;padding:0 24px;}
+.math-inner{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:20px 28px;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+@media(max-width:660px){.math-inner{grid-template-columns:repeat(2,1fr);}}
+.mitem{text-align:center;}
+.mnum{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;}
+.mlbl{font-size:11px;color:var(--muted);margin-top:3px;}
+.msep{display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--dim);}
+.ok{color:#2dd4bf;} .warn{color:#f59e0b;} .hi{color:#b3a8fc;}
+
+/* BREAK ALERT */
+.break-alert{max-width:1100px;margin:0 auto 28px;padding:0 24px;}
+.alert-inner{background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:12px;
+  padding:14px 20px;display:flex;gap:12px;align-items:flex-start;}
+.alert-ico{font-size:16px;flex-shrink:0;padding-top:1px;}
+.alert-text{font-size:13px;color:#c49a3a;line-height:1.7;}
+.alert-text strong{color:var(--amber-l);font-weight:500;}
+
+/* LEGEND */
+.legend{max-width:1100px;margin:0 auto 24px;padding:0 24px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;}
+.leg-title{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);}
+.leg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);}
+.leg-d{width:8px;height:8px;border-radius:50%;}
+
+/* SECTION */
+.section{max-width:1100px;margin:0 auto;padding:0 24px 80px;}
+.sec-label{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--dim);margin-bottom:24px;display:flex;align-items:center;gap:12px;}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* OPTION CARDS */
+.opt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:40px;}
+@media(max-width:780px){.opt-grid{grid-template-columns:1fr;}}
+.opt-card{background:var(--card);border:1px solid var(--border);border-radius:18px;
+  padding:24px;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s;position:relative;}
+.opt-card:hover{transform:translateY(-4px);}
+.opt-card.active{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac),0 20px 48px var(--ac-glow);}
+.o1{--ac:var(--purple);--ac-glow:rgba(124,106,247,.13);}
+.o2{--ac:var(--teal);  --ac-glow:rgba(45,212,191,.10);}
+.o3{--ac:var(--amber); --ac-glow:rgba(245,158,11,.10);}
+.opt-badge{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.08em;
+  text-transform:uppercase;padding:4px 10px;border-radius:99px;margin-bottom:12px;}
+.bp{background:var(--purple-bg);color:var(--purple-l);border:1px solid rgba(124,106,247,.25);}
+.bt{background:var(--teal-bg);color:var(--teal-l);border:1px solid rgba(45,212,191,.25);}
+.ba{background:var(--amber-bg);color:var(--amber-l);border:1px solid rgba(245,158,11,.25);}
+.opt-num{font-family:'Syne',sans-serif;font-size:42px;font-weight:800;line-height:1;}
+.np{color:var(--purple);}.nt{color:var(--teal);}.na{color:var(--amber);}
+.opt-unit{font-size:11px;color:var(--muted);margin-bottom:10px;margin-top:2px;}
+.opt-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:7px;}
+.opt-desc{font-size:13px;color:var(--muted);line-height:1.65;margin-bottom:16px;}
+.opt-tags{display:flex;gap:7px;flex-wrap:wrap;}
+.tag{font-size:11px;padding:3px 9px;border-radius:7px;border:1px solid var(--border2);color:var(--muted);background:var(--bg3);}
+.opt-arr{position:absolute;top:24px;right:24px;width:28px;height:28px;border-radius:50%;
+  background:var(--bg3);border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);
+  transition:background .18s,color .18s;}
+.opt-card.active .opt-arr{background:var(--ac);color:#fff;border-color:var(--ac);}
+
+/* PANEL */
+.panel{display:none;}
+.panel.on{display:block;animation:up .28s ease;}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.p-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:18px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:18px 18px 0 0;padding:28px 32px;}
+.p-head h2{font-family:'Syne',sans-serif;font-size:21px;font-weight:800;margin-bottom:5px;}
+.p-head p{font-size:13px;color:var(--muted);max-width:460px;line-height:1.7;}
+.p-stats{display:flex;gap:12px;flex-wrap:wrap;}
+.ps{text-align:center;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:11px 16px;}
+.ps-n{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;}
+.ps-l{font-size:11px;color:var(--muted);margin-top:2px;}
+
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:4px 10px;
+  border-radius:99px;border:1px solid var(--border2);color:var(--muted);background:var(--bg3);}
+.cd{width:6px;height:6px;border-radius:50%;}
+
+/* TIMELINE */
+.tl-wrap{background:var(--bg2);border:1px solid var(--border);border-top:none;
+  border-radius:0 0 18px 18px;padding:0 32px 32px;}
+@media(max-width:580px){.tl-wrap{padding:0 14px 20px;}.p-head{padding:20px 14px;}}
+.tl-grp{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--dim);padding:16px 0 8px;display:flex;align-items:center;gap:10px;}
+.tl-grp::after{content:'';flex:1;height:1px;background:var(--border);}
+.row{display:grid;grid-template-columns:92px 24px 1fr auto auto;
+  align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.row:last-of-type{border-bottom:none;}
+.row:hover{background:rgba(255,255,255,.015);border-radius:6px;margin:0 -6px;padding:10px 6px;}
+@media(max-width:560px){.row{grid-template-columns:66px 20px 1fr auto;}.dur{display:none;}}
+.rtime{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.rdot{width:10px;height:10px;border-radius:50%;margin:auto;}
+.rtitle{font-size:13px;font-weight:500;}
+.rsub{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;}
+.dur{font-size:11px;color:var(--dim);white-space:nowrap;}
+.rbadge{font-size:11px;font-weight:500;padding:3px 9px;border-radius:99px;white-space:nowrap;}
+
+/* semantic dot/badge colors */
+.dr{background:#7c6af7;} .tr{color:#b3a8fc;}
+.dm{background:#f59e0b;} .tm{color:#fcd34d;}
+.dd{background:#f87171;} .td{color:#fca5a5;}
+.du{background:#22c55e;} .tu{color:#86efac;}
+.db{background:#2dd4bf;} .tb{color:#6ee7d9;}
+.dl{background:#3b82f6;} .tl-c{color:#93c5fd;}
+.dpink{background:#d4537e;}  .tpink{color:#f9a8d4;}
+
+.br{background:rgba(124,106,247,.12);color:#b3a8fc;border:1px solid rgba(124,106,247,.22);}
+.bm{background:rgba(245,158,11,.10);color:#fcd34d;border:1px solid rgba(245,158,11,.22);}
+.bd{background:rgba(248,113,113,.10);color:#fca5a5;border:1px solid rgba(248,113,113,.22);}
+.bu{background:rgba(34,197,94,.09);color:#86efac;border:1px solid rgba(34,197,94,.18);}
+.bb{background:rgba(45,212,191,.09);color:#6ee7d9;border:1px solid rgba(45,212,191,.18);}
+.bl{background:rgba(59,130,246,.09);color:#93c5fd;border:1px solid rgba(59,130,246,.18);}
+.bpink{background:rgba(212,83,126,.1);color:#f9a8d4;border:1px solid rgba(212,83,126,.22);}
+
+.hlp{background:rgba(124,106,247,.06);border-radius:8px;padding:10px 8px!important;margin:2px -8px;}
+.hlt{background:rgba(45,212,191,.05);border-radius:8px;padding:10px 8px!important;margin:2px -8px;}
+.hla{background:rgba(245,158,11,.05);border-radius:8px;padding:10px 8px!important;margin:2px -8px;}
+
+/* PHASE LABEL inside timeline */
+.phase-tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:4px;margin-left:6px;font-weight:600;vertical-align:middle;}
+.ph-explain{background:rgba(124,106,247,.15);color:#b3a8fc;}
+.ph-mark{background:rgba(245,158,11,.12);color:#fcd34d;}
+.ph-debate{background:rgba(248,113,113,.12);color:#fca5a5;}
+
+/* TIP */
+.tip{margin-top:18px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.18);
+  border-radius:12px;padding:14px 18px;display:flex;gap:12px;}
+.tip-ico{font-size:16px;flex-shrink:0;padding-top:2px;}
+.tip h4{font-size:12px;font-weight:600;color:var(--amber-l);margin-bottom:4px;}
+.tip p{font-size:12px;color:#b88a2a;line-height:1.75;}
+
+/* COMPARE */
+.cmp-wrap{background:var(--card);border:1px solid var(--border);border-radius:18px;overflow:hidden;margin-top:12px;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{font-family:'Syne',sans-serif;font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--muted);text-align:left;padding:11px 16px;border-bottom:1px solid var(--border);background:var(--bg3);}
+td{padding:12px 16px;border-bottom:1px solid var(--border);color:var(--text);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,.018);}
+td:first-child{color:var(--muted);font-size:12px;}
+.cp{color:var(--purple-l);font-weight:500;}
+.ct{color:var(--teal-l);font-weight:500;}
+.ca{color:var(--amber-l);font-weight:500;}
+
+.footer{text-align:center;padding:28px 24px 48px;border-top:1px solid var(--border);color:var(--dim);font-size:12px;line-height:2;}
+::-webkit-scrollbar{width:5px;}::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--dim);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div><div class="bg-orb"></div>
+<div class="page">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="pill"><span class="pill-dot"></span>Answer Rationalization Session</div>
+  <h1>400 items.<br><em>60 seconds each.</em></h1>
+  <p class="hero-sub">Realistic pacing — one item per minute, every item rationalized. Three modalities built around short breaks so the day stays manageable.</p>
+</div>
+
+<!-- MATH STRIP -->
+<div class="math-strip">
+  <div class="math-inner">
+    <div class="mitem"><div class="mnum hi">400</div><div class="mlbl">items × 60 sec</div></div>
+    <div class="mitem"><div class="mnum hi">=</div><div class="mlbl"></div></div>
+    <div class="mitem"><div class="mnum ok">400 min</div><div class="mlbl">rationalization time</div></div>
+    <div class="mitem"><div class="mnum warn">80 min</div><div class="mlbl">left for all breaks</div></div>
+  </div>
+</div>
+
+<!-- BREAK ALERT -->
+<div class="break-alert">
+  <div class="alert-inner">
+    <div class="alert-ico">⚠</div>
+    <div class="alert-text">
+      At 60 sec/item, the full 480-min day is fully consumed: 400 min rationalization + 60 min lunch + 10 min morning break + 10 min afternoon break = <strong>480 min exactly.</strong> There is no buffer — the facilitator must keep strict time. If any item runs over, it borrows from the next item's time.
+    </div>
+  </div>
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <span class="leg-title">Key</span>
+  <span class="leg"><span class="leg-d" style="background:#7c6af7"></span>Facilitator rationalizes</span>
+  <span class="leg"><span class="leg-d" style="background:#f59e0b"></span>Students self-check</span>
+  <span class="leg"><span class="leg-d" style="background:#f87171"></span>Group discussion</span>
+  <span class="leg"><span class="leg-d" style="background:#22c55e"></span>Short break (10 min)</span>
+  <span class="leg"><span class="leg-d" style="background:#3b82f6"></span>Lunch (60 min)</span>
+</div>
+
+<div class="section">
+  <div class="sec-label">Choose a rationalization modality</div>
+
+  <!-- ── CARDS ── -->
+  <div class="opt-grid">
+
+    <div class="opt-card o1 active" onclick="pick(0)">
+      <div class="opt-badge bp">Very short attention span</div>
+      <div class="opt-num np">25</div>
+      <div class="opt-unit">items per sprint · 25 min focus</div>
+      <div class="opt-title">Pomodoro Rationalize</div>
+      <div class="opt-desc">Classic 25-on / 10-off rhythm. Facilitator rationalizes 25 items per sprint. A hard 10-min break follows every sprint. Simple, predictable, easy to track.</div>
+      <div class="opt-tags">
+        <span class="tag">16 sprints</span>
+        <span class="tag">25 items each</span>
+        <span class="tag">10-min breaks</span>
+        <span class="tag">60 sec/item</span>
+      </div>
+      <div class="opt-arr">→</div>
+    </div>
+
+    <div class="opt-card o2" onclick="pick(1)">
+      <div class="opt-badge bt">Straight short breaks</div>
+      <div class="opt-num nt">100</div>
+      <div class="opt-unit">items per block · 100 min focus</div>
+      <div class="opt-title">Marathon Blocks</div>
+      <div class="opt-desc">Four big 100-item blocks separated by a 15-min morning break, 60-min lunch, and 15-min afternoon break. Long deep-focus windows with clean straight breaks — no interruptions mid-block.</div>
+      <div class="opt-tags">
+        <span class="tag">4 blocks</span>
+        <span class="tag">100 items each</span>
+        <span class="tag">15-min straight breaks</span>
+        <span class="tag">60 sec/item</span>
+      </div>
+      <div class="opt-arr">→</div>
+    </div>
+
+    <div class="opt-card o3" onclick="pick(2)">
+      <div class="opt-badge ba">Alternating rhythm</div>
+      <div class="opt-num na">50</div>
+      <div class="opt-unit">items per round · 50 min focus</div>
+      <div class="opt-title">Checkpoint Method</div>
+      <div class="opt-desc">Every 50 items the facilitator stops for a 5-min student checkpoint — students flag any items they disagree with. Then rationalization resumes. Two full 10-min scheduled breaks and a 60-min lunch.</div>
+      <div class="opt-tags">
+        <span class="tag">8 rounds</span>
+        <span class="tag">50 items each</span>
+        <span class="tag">5-min checkpoints</span>
+        <span class="tag">60 sec/item</span>
+      </div>
+      <div class="opt-arr">→</div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════ PANEL 0 — POMODORO ══════════════ -->
+  <div class="panel on" id="p0">
+    <div class="p-head">
+      <div>
+        <h2 style="color:var(--purple-l)">Pomodoro Rationalize</h2>
+        <p>25 items per 25-min sprint at exactly 60 sec/item. After every sprint, a mandatory 10-min break. Lunch is 60 min. Morning and afternoon each have one sprint, then break. The timer is the rule — no exceptions.</p>
+        <div class="chips">
+          <span class="chip"><span class="cd dr"></span>60 sec per item — facilitator rationalizes non-stop</span>
+          <span class="chip"><span class="cd du"></span>10-min break after every sprint</span>
+          <span class="chip"><span class="cd dl"></span>60-min lunch after Sprint 6</span>
+        </div>
+      </div>
+      <div class="p-stats">
+        <div class="ps"><div class="ps-n" style="color:var(--purple-l)">16</div><div class="ps-l">Sprints</div></div>
+        <div class="ps"><div class="ps-n" style="color:var(--purple-l)">25</div><div class="ps-l">Items each</div></div>
+        <div class="ps"><div class="ps-n" style="color:var(--purple-l)">60s</div><div class="ps-l">Per item</div></div>
+      </div>
+    </div>
+    <div class="tl-wrap">
+      <div class="tl-grp">Morning — Sprints 1–6 · Items 1–150</div>
+
+      <div class="row"><div class="rtime">8:00–8:25</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 1</div><div class="rsub">Items 1–25 · 60 sec each</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">8:25–8:35</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">Mandatory 10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">8:35–9:00</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 2</div><div class="rsub">Items 26–50</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">9:00–9:10</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">9:10–9:35</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 3</div><div class="rsub">Items 51–75</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">9:35–9:45</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">9:45–10:10</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 4</div><div class="rsub">Items 76–100</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">10:10–10:20</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">10:20–10:45</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 5</div><div class="rsub">Items 101–125</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">10:45–10:55</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">10:55–11:20</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 6</div><div class="rsub">Items 126–150</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+
+      <div class="tl-grp">Lunch</div>
+      <div class="row"><div class="rtime">11:20–12:20</div><div class="rdot dl"></div><div><div class="rtitle tl-c">Lunch break</div><div class="rsub">Full 60-min rest — leave the room, no reviewing</div></div><div class="dur">60 min</div><div class="rbadge bl">Lunch</div></div>
+
+      <div class="tl-grp">Afternoon — Sprints 7–16 · Items 151–400</div>
+      <div class="row"><div class="rtime">12:20–12:45</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 7</div><div class="rsub">Items 151–175</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">12:45–12:55</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">12:55–1:20</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 8</div><div class="rsub">Items 176–200</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">1:20–1:30</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">1:30–1:55</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 9</div><div class="rsub">Items 201–225</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">1:55–2:05</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">2:05–2:30</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 10</div><div class="rsub">Items 226–250</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">2:30–2:40</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">2:40–3:05</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 11</div><div class="rsub">Items 251–275</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">3:05–3:15</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">3:15–3:40</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 12</div><div class="rsub">Items 276–300</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">3:40–3:50</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">3:50–4:15</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 13</div><div class="rsub">Items 301–325</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">4:15–4:25</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">4:25–4:50</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 14</div><div class="rsub">Items 326–350</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">4:50–5:00</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row"><div class="rtime">5:00–5:25</div><div class="rdot dr"></div><div><div class="rtitle tr">Sprint 15</div><div class="rsub">Items 351–375</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+      <div class="row"><div class="rtime">5:25–5:35</div><div class="rdot du"></div><div><div class="rtitle tu">Break</div><div class="rsub">10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">Rest</div></div>
+      <div class="row hlp"><div class="rtime">5:35–6:00</div><div class="rdot dr" style="box-shadow:0 0 8px rgba(124,106,247,.5)"></div><div><div class="rtitle tr" style="font-weight:600">Sprint 16 — Final</div><div class="rsub">Items 376–400 · Done!</div></div><div class="dur">25 min</div><div class="rbadge br">25 items</div></div>
+
+      <div class="tip">
+        <div class="tip-ico">💡</div>
+        <div>
+          <h4>Facilitator tip — Pomodoro</h4>
+          <p>Note: At 16 sprints × 35 min (25+10), the session ends at 6:00 PM — that's 10 hours from 8 AM. If your session must end at 5 PM, you need to cut breaks to 5 min or increase to 30 items/sprint. Consider starting at 7 AM or using the Marathon Blocks option instead.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ PANEL 1 — MARATHON BLOCKS ══════════════ -->
+  <div class="panel" id="p1">
+    <div class="p-head">
+      <div>
+        <h2 style="color:var(--teal-l)">Marathon Blocks</h2>
+        <p>Four clean 100-item blocks at 60 sec/item = 100 min each. Separated by a 15-min morning break, 60-min lunch, and 15-min afternoon break. Total = 460 min — fits in an 8-hour day with 20 min to spare. Breaks are straight and uninterrupted — no splitting across blocks.</p>
+        <div class="chips">
+          <span class="chip"><span class="cd dr"></span>100 items per block · 100 min straight</span>
+          <span class="chip"><span class="cd du"></span>15-min morning &amp; afternoon breaks</span>
+          <span class="chip"><span class="cd dl"></span>60-min lunch midday</span>
+        </div>
+      </div>
+      <div class="p-stats">
+        <div class="ps"><div class="ps-n" style="color:var(--teal-l)">4</div><div class="ps-l">Blocks</div></div>
+        <div class="ps"><div class="ps-n" style="color:var(--teal-l)">100</div><div class="ps-l">Items each</div></div>
+        <div class="ps"><div class="ps-n" style="color:var(--teal-l)">20 min</div><div class="ps-l">Buffer</div></div>
+      </div>
+    </div>
+    <div class="tl-wrap">
+
+      <div class="tl-grp">Block 1 · Items 1–100</div>
+      <div class="row"><div class="rtime">8:00–9:40</div><div class="rdot db"></div><div><div class="rtitle tb">Block 1 — Rationalization</div><div class="rsub">Items 1–100 · 60 sec each · facilitator goes item by item, no stops</div></div><div class="dur">100 min</div><div class="rbadge bb">100 items</div></div>
+      <div class="row"><div class="rtime">9:40–9:55</div><div class="rdot du"></div><div><div class="rtitle tu">Morning break</div><div class="rsub">Straight 15 min — leave the room, no reviewing</div></div><div class="dur">15 min</div><div class="rbadge bu">15 min</div></div>
+
+      <div class="tl-grp">Block 2 · Items 101–200</div>
+      <div class="row"><div class="rtime">9:55–11:35</div><div class="rdot db"></div><div><div class="rtitle tb">Block 2 — Rationalization</div><div class="rsub">Items 101–200 · 60 sec each</div></div><div class="dur">100 min</div><div class="rbadge bb">100 items</div></div>
+
+      <div class="tl-grp">Lunch</div>
+      <div class="row"><div class="rtime">11:35–12:35</div><div class="rdot dl"></div><div><div class="rtitle tl-c">Lunch break</div><div class="rsub">Full 60-min rest — eat, rest, recharge</div></div><div class="dur">60 min</div><div class="rbadge bl">Lunch</div></div>
+
+      <div class="tl-grp">Block 3 · Items 201–300</div>
+      <div class="row"><div class="rtime">12:35–2:15</div><div class="rdot db"></div><div><div class="rtitle tb">Block 3 — Rationalization</div><div class="rsub">Items 201–300 · 60 sec each · post-lunch block</div></div><div class="dur">100 min</div><div class="rbadge bb">100 items</div></div>
+      <div class="row"><div class="rtime">2:15–2:30</div><div class="rdot du"></div><div><div class="rtitle tu">Afternoon break</div><div class="rsub">Straight 15 min — leave the room, no reviewing</div></div><div class="dur">15 min</div><div class="rbadge bu">15 min</div></div>
+
+      <div class="tl-grp">Block 4 · Items 301–400</div>
+      <div class="row hlt"><div class="rtime">2:30–4:10</div><div class="rdot db" style="box-shadow:0 0 8px rgba(45,212,191,.4)"></div><div><div class="rtitle tb" style="font-weight:600">Block 4 — Final rationalization</div><div class="rsub">Items 301–400 · 60 sec each · finish line</div></div><div class="dur">100 min</div><div class="rbadge bb">100 items</div></div>
+      <div class="row"><div class="rtime">4:10–4:30</div><div class="rdot dm"></div><div><div class="rtitle tm">Buffer — Disputed items</div><div class="rsub">20-min buffer to revisit flagged or contested items from any block</div></div><div class="dur">20 min</div><div class="rbadge bm">Buffer</div></div>
+
+      <div class="tip">
+        <div class="tip-ico">💡</div>
+        <div>
+          <h4>Facilitator tip — Marathon Blocks</h4>
+          <p>This is the most time-efficient option — done by 4:30 PM with 20 min to spare for disputes. The key challenge is sustaining energy through 100-min blocks. Counter this: vary your voice, stand up when you explain tricky items, and call on students to read the question aloud before you give the rationale. Passive listening for 100 min kills attention faster than anything.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ PANEL 2 — CHECKPOINT ══════════════ -->
+  <div class="panel" id="p2">
+    <div class="p-head">
+      <div>
+        <h2 style="color:var(--amber-l)">Checkpoint Method</h2>
+        <p>Facilitator rationalizes 50 items (50 min), then the class gets a 5-min checkpoint — students quickly raise hands or use cards to flag any items they want revisited. Flagged item numbers are written on the board, then rationalization resumes. All flagged items are addressed in a dedicated final block.</p>
+        <div class="chips">
+          <span class="chip"><span class="cd dr"></span>50 items · 50 min straight rationalization</span>
+          <span class="chip"><span class="cd dd"></span>5-min checkpoint after each block</span>
+          <span class="chip"><span class="cd dm"></span>All flagged items addressed at end</span>
+        </div>
+      </div>
+      <div class="p-stats">
+        <div class="ps"><div class="ps-n" style="color:var(--amber-l)">8</div><div class="ps-l">Rounds</div></div>
+        <div class="ps"><div class="ps-n" style="color:var(--amber-l)">50</div><div class="ps-l">Items each</div></div>
+        <div class="ps"><div class="ps-n" style="color:var(--amber-l)">5 min</div><div class="ps-l">Checkpoint</div></div>
+      </div>
+    </div>
+    <div class="tl-wrap">
+
+      <div class="tl-grp">Morning — Rounds 1–4 · Items 1–200</div>
+
+      <div class="row"><div class="rtime">8:00–8:50</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 1 — Rationalization</div><div class="rsub">Items 1–50 · 60 sec each · facilitator explains every answer</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">8:50–8:55</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 1</div><div class="rsub">Students raise hands for disputed items · write numbers on the board</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="row"><div class="rtime">8:55–9:45</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 2 — Rationalization</div><div class="rsub">Items 51–100</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">9:45–9:50</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 2</div><div class="rsub">Flag disputed items from Round 2</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="row"><div class="rtime">9:50–10:00</div><div class="rdot du"></div><div><div class="rtitle tu">Morning break</div><div class="rsub">Straight 10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">10 min</div></div>
+
+      <div class="row"><div class="rtime">10:00–10:50</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 3 — Rationalization</div><div class="rsub">Items 101–150</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">10:50–10:55</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 3</div><div class="rsub">Flag disputed items from Round 3</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="row"><div class="rtime">10:55–11:45</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 4 — Rationalization</div><div class="rsub">Items 151–200</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">11:45–11:50</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 4</div><div class="rsub">Flag disputed items from Round 4</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="tl-grp">Lunch</div>
+      <div class="row"><div class="rtime">11:50–12:50</div><div class="rdot dl"></div><div><div class="rtitle tl-c">Lunch break</div><div class="rsub">Full 60-min rest — no reviewing</div></div><div class="dur">60 min</div><div class="rbadge bl">Lunch</div></div>
+
+      <div class="tl-grp">Afternoon — Rounds 5–8 · Items 201–400</div>
+
+      <div class="row"><div class="rtime">12:50–1:40</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 5 — Rationalization</div><div class="rsub">Items 201–250</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">1:40–1:45</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 5</div><div class="rsub">Flag disputed items from Round 5</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="row"><div class="rtime">1:45–2:35</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 6 — Rationalization</div><div class="rsub">Items 251–300</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">2:35–2:40</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 6</div><div class="rsub">Flag disputed items from Round 6</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="row"><div class="rtime">2:40–2:50</div><div class="rdot du"></div><div><div class="rtitle tu">Afternoon break</div><div class="rsub">Straight 10-min rest</div></div><div class="dur">10 min</div><div class="rbadge bu">10 min</div></div>
+
+      <div class="row"><div class="rtime">2:50–3:40</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 7 — Rationalization</div><div class="rsub">Items 301–350</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">3:40–3:45</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 7</div><div class="rsub">Flag disputed items from Round 7</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="row"><div class="rtime">3:45–4:35</div><div class="rdot dr"></div><div><div class="rtitle tr">Round 8 — Final rationalization</div><div class="rsub">Items 351–400</div></div><div class="dur">50 min</div><div class="rbadge br">50 items</div></div>
+      <div class="row"><div class="rtime">4:35–4:40</div><div class="rdot dd"></div><div><div class="rtitle td">Checkpoint 8</div><div class="rsub">Final flag — last chance to mark disputed items</div></div><div class="dur">5 min</div><div class="rbadge bd">Flag</div></div>
+
+      <div class="row hla"><div class="rtime">4:40–5:00</div><div class="rdot dm" style="box-shadow:0 0 8px rgba(245,158,11,.4)"></div><div><div class="rtitle tm" style="font-weight:600">All flagged items — Final discussion</div><div class="rsub">Revisit all board-listed items from Checkpoints 1–8 · Facilitator gives final ruling</div></div><div class="dur">20 min</div><div class="rbadge bm">Disputed</div></div>
+
+      <div class="tip">
+        <div class="tip-ico">💡</div>
+        <div>
+          <h4>Facilitator tip — Checkpoint Method</h4>
+          <p>During each checkpoint, don't discuss — just collect. Tell students: "Raise your hand if you want item X revisited. I'm writing it down." No explanation yet. This keeps checkpoints at exactly 5 min. The 20-min final block at the end is where you address everything at once — by then students have had the full rationalization context and debates are sharper and shorter.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARE -->
+  <div style="margin-top:52px;">
+    <div class="sec-label">At-a-glance comparison</div>
+    <div class="cmp-wrap">
+      <table>
+        <thead>
+          <tr><th>Feature</th><th>Pomodoro Rationalize</th><th>Marathon Blocks</th><th>Checkpoint Method</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Best for</td><td class="cp">Short attention span</td><td class="ct">Endurance learners</td><td class="ca">Discussion-heavy groups</td></tr>
+          <tr><td>Items per session</td><td class="cp">25</td><td class="ct">100</td><td class="ca">50</td></tr>
+          <tr><td>Focus window</td><td class="cp">25 min</td><td class="ct">100 min</td><td class="ca">50 min</td></tr>
+          <tr><td>Morning break</td><td class="cp">10 min after each sprint</td><td class="ct">15 min straight</td><td class="ca">10 min straight</td></tr>
+          <tr><td>Afternoon break</td><td class="cp">10 min after each sprint</td><td class="ct">15 min straight</td><td class="ca">10 min straight</td></tr>
+          <tr><td>Lunch</td><td class="cp">60 min</td><td class="ct">60 min</td><td class="ca">60 min</td></tr>
+          <tr><td>Dispute handling</td><td class="cp">Deferred to end</td><td class="ct">20-min buffer at end</td><td class="ca">Flagged every 50 items</td></tr>
+          <tr><td>Estimated end time</td><td class="cp">~6:00 PM</td><td class="ct">~4:30 PM</td><td class="ca">~5:00 PM</td></tr>
+          <tr><td>Buffer time</td><td class="cp">None</td><td class="ct">20 min</td><td class="ca">20 min</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  RationaleFlow · 400 items · 60 sec each · 400 min rationalization · 80 min breaks
+</div>
+
+</div>
+<script>
+function pick(i){
+  document.querySelectorAll('.opt-card').forEach((c,j)=>c.classList.toggle('active',i===j));
+  document.querySelectorAll('.panel').forEach((p,j)=>p.classList.toggle('on',i===j));
+}
+</script>
+</body>
+</html>
